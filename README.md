@@ -10,9 +10,9 @@ El backend está hecho con Spring Boot y guarda los datos en MariaDB usando JPA/
 
 Funcionalidades:
 
-- Consultar ciudades, categorías y lugares, y filtrar los lugares por ciudad y por categoría.
-- Registrarse e iniciar sesión. La contraseña se guarda cifrada con BCrypt.
-- Añadir, ver y quitar lugares favoritos.
+- Consultar ciudades, categorías y lugares, filtrar los lugares por ciudad y por categoría y buscarlos por texto o por precio máximo.
+- Registrarse e iniciar sesión. La contraseña se guarda cifrada con BCrypt y, al iniciar sesión, el backend devuelve un token JWT que caduca a los 10 minutos.
+- Añadir, ver, quitar y sustituir los lugares favoritos. Para esto hace falta enviar el token.
 - CRUD completo de ciudades, categorías y lugares desde la API.
 
 ## 2. Casos de uso
@@ -24,10 +24,10 @@ Funcionalidades:
 | CU-01 | Registrarse | Visitante | Crea una cuenta con nombre, email y contraseña. Si el email ya existe, avisa. |
 | CU-02 | Iniciar sesión | Visitante | Entra con email y contraseña. Si son incorrectos, muestra un error. |
 | CU-03 | Consultar lugares | Visitante | Ve la lista de lugares con su ciudad, categoría y precio. |
-| CU-04 | Filtrar lugares | Visitante | Filtra los lugares por ciudad y/o categoría. |
+| CU-04 | Filtrar lugares | Visitante | Filtra los lugares por ciudad y/o categoría, o los busca por texto y precio máximo. |
 | CU-05 | Consultar ayuda | Visitante | Lee la página de ayuda de la aplicación. |
 | CU-06 | Ver perfil | Usuario registrado | Ve su nombre y email. Solo con sesión iniciada. |
-| CU-07 | Cerrar sesión | Usuario registrado | Sale de su cuenta tras confirmar. |
+| CU-07 | Cerrar sesión | Usuario registrado | Sale de su cuenta tras confirmar. La sesión también se cierra sola cuando caduca el token (10 minutos). |
 | CU-08 | Añadir favorito | Usuario registrado | Guarda un lugar en favoritos desde la página de lugares. |
 | CU-09 | Ver favoritos | Usuario registrado | Ve sus lugares favoritos en el perfil. |
 | CU-10 | Quitar favorito | Usuario registrado | Quita un lugar de favoritos desde Lugares o desde el perfil. |
@@ -123,7 +123,7 @@ Detalles:
 
 ## 5. Tecnologías, requisitos y ejecución
 
-**Tecnologías:** Java 25, Spring Boot 4.1.2 (Web, Data JPA), Hibernate, MariaDB, Maven, `spring-security-crypto` (BCrypt).
+**Tecnologías:** Java 25, Spring Boot 4.1.2 (Web, Data JPA), Hibernate, MariaDB, Maven, `spring-security-crypto` (BCrypt) y JJWT (tokens JWT).
 
 **Requisitos:** JDK 25, XAMPP (MariaDB), IntelliJ IDEA (o Maven) y, para el frontend, Node.js.
 
@@ -131,6 +131,7 @@ Detalles:
 
 - Puerto de la API: `8081` (el 8080 lo usa Apache de XAMPP).
 - Base de datos: `jdbc:mariadb://localhost:3306/erasmate`, usuario `root` sin contraseña.
+- Token de sesión: `jwt.secreto` es la clave con la que se firman los tokens y `jwt.expiracion-minutos=10` lo que duran. En un proyecto real la clave iría en una variable de entorno; aquí la he dejado en el archivo para que el proyecto funcione nada más clonarlo.
 
 **Ejecución:**
 
@@ -147,9 +148,11 @@ Usuario de prueba: `demo@erasmate.com` / `erasmate2026`.
 |---|---|
 | Ciudades | `GET/POST /api/ciudades`, `GET/PUT/DELETE /api/ciudades/{id}` |
 | Categorías | `GET/POST /api/categorias`, `GET/PUT/DELETE /api/categorias/{id}` |
-| Lugares | `GET /api/lugares?ciudad=&categoria=`, `POST /api/lugares`, `GET/PUT/DELETE /api/lugares/{id}` |
-| Usuarios | `POST /api/usuarios` (registro), `POST /api/usuarios/login`, `GET /api/usuarios/{id}` |
-| Favoritos | `GET /api/usuarios/{id}/favoritos`, `POST/DELETE /api/usuarios/{id}/favoritos/{idLugar}` |
+| Lugares | `GET /api/lugares?ciudad=&categoria=&texto=&precioMax=` (todos los filtros son opcionales), `POST /api/lugares`, `GET/PUT/DELETE /api/lugares/{id}` |
+| Usuarios | `POST /api/usuarios` (registro), `POST /api/usuarios/login` (devuelve el token y el usuario), `GET /api/usuarios/{id}` |
+| Favoritos | `GET /api/usuarios/{id}/favoritos`, `POST/DELETE /api/usuarios/{id}/favoritos/{idLugar}`, `PUT /api/usuarios/{id}/favoritos` (sustituye todos los favoritos por la lista `{"idsLugares": [1, 3, 5]}`) |
+
+**Rutas protegidas:** `GET /api/usuarios/{id}` y todas las de favoritos piden la cabecera `Authorization: Bearer <token>`, con el token que devuelve el login. Si no hay token, es falso o ha caducado, la API responde **401**. Si el token es de otro usuario, responde **403**. Lo demás (lugares, ciudades, categorías, registro y login) es público.
 
 **Pruebas:** `CrudTest` prueba la conexión con la base de datos, un CRUD completo de lugar y la relación N:M de favoritos. Todas las peticiones de la API están en `api.http`.
 
